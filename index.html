@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fffaf2">
+<title>随心骰 · 自定义抽签</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink:#302821; --muted:#81776e; --paper:#fffaf2; --accent:#f2582c; --line:#e9e1d7;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  color:var(--ink); background:var(--paper);
+  -webkit-font-smoothing:antialiased;
+}
+* { box-sizing:border-box }
+body { margin:0; min-height:100vh; min-height:100svh; background:
+  radial-gradient(ellipse 43% 60% at 30% 46%, #ffe8c982, transparent 99%),
+  radial-gradient(#99662d1a .85px,transparent 1px) 0 0 / 19px 19px; }
+button,input { color:inherit; font:inherit; border:0; background:none; padding:0; margin:0 }
+button { cursor:pointer; display:inline-flex; align-items:center; justify-content:center; touch-action:manipulation; -webkit-tap-highlight-color:transparent; transition:background .18s,box-shadow .18s,transform .18s,color .18s,border-color .18s }
+button:disabled { cursor:default }
+button:focus-visible { outline:3px solid #e95528; outline-offset:4px }
+button:active:enabled { transform:translateY(2px) }
+svg { flex:none; display:block }
+.icon { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round }
+[hidden] { display:none !important }
+h1,h2,p { margin:0 }
+header { width:min(100% - 9vw,1320px); margin:auto; height:98px; display:flex; align-items:center; justify-content:space-between }
+h1 { display:flex; align-items:center; gap:10px; font-size:26px; font-weight:900; letter-spacing:-1.2px; -webkit-text-stroke:.6px }
+.brand { width:45px; height:45px; transform:rotate(-12deg) }
+.tools { display:flex; gap:12px }
+.tool { height:43px; padding:0 17px; gap:8px; border-radius:30px; border:1px solid #e5dbce; background:#fffefaed; color:#4c4138; box-shadow:0 2px 2px #7859320a; font-size:14px; font-weight:550 }
+.tool.round { width:43px; padding:0 }
+.tool:hover { background:#fff; border-color:#cbbda9; box-shadow:0 3px 7px #8f602015 }
+main { width:min(1020px,91%); margin:0 auto; min-height:calc(100svh - 98px); padding:32px 0 max(78px,10vh); display:grid; grid-template-columns:minmax(0,1.25fr) minmax(352px, .95fr); gap:clamp(36px,6vw,95px); align-items:center }
+.game { text-align:center; min-width:0; position:relative }
+.stage { width:min(100%,520px); margin:auto; position:relative; aspect-ratio:1.32; isolation:isolate; user-select:none; -webkit-user-select:none; transition:transform .25s ease-out }
+#die { position:absolute; top:-6%; width:80%; height:auto; left:10%; pointer-events:none; z-index:2 }
+.shadow { width:46%; height:7%; border-radius:50%; position:absolute; left:27%; bottom:8%; background:radial-gradient(closest-side, #ad512c46, #d7773f27 64%, transparent); filter:blur(5px) }
+#toss { position:absolute; inset:7% 15% 10%; z-index:3; border-radius:35% }
+.decor { position:absolute; width:100%; height:100%; left:0; top:0; overflow:visible; pointer-events:none }
+#roll { gap:12px; min-width:258px; height:64px; margin-top:8px; border:1px solid #df441d; border-radius:22px; padding:0 38px; background:linear-gradient(#ff7a42,#fa5428); box-shadow:inset 0 2px 0 #ffb781, 0 5px 0 #cf4017, 0 13px 23px -7px #dd45144a; color:white; font-size:22px; font-weight:750; letter-spacing:1px; text-shadow:0 1px 1px #a72c1726 }
+#roll svg { width:29px; height:29px; transform:rotate(-14deg) }
+#roll:hover:enabled { transform:translateY(-2px); box-shadow:inset 0 2px 0 #ffc499,0 6px 0 #cf4017,0 15px 24px -5px #e359254d }
+#roll:active:enabled,#roll.rolling { transform:translateY(4px); box-shadow:inset 0 1px 0 #ffac82, 0 1px 0 #c83f16,0 8px 14px -7px #dd45143b }
+.hint { display:flex; align-items:center; justify-content:center; gap:7px; font-size:13px; color:#88796a; margin:25px 0 0 }
+kbd { border-radius:6px; border:1px solid #e1d5c5; box-shadow:0 1px 0 #dccfbd; padding:2px 8px; font:inherit; font-size:12px; background:#fffdf8; color:#756657 }
+#result { display:none; position:relative; justify-content:center; align-items:center; gap:10px; margin:-44px 0 9px; font-size:16px; color:#766454; line-height:1.35; animation:appear .23s ease-out both }
+#result[data-face] { display:flex }
+#result b { color:#d9471c; font-size:26px; line-height:35px; overflow-wrap:anywhere; text-align:left; max-width:78%; white-space:pre-wrap }
+.game.drawn .stage { transform:translateY(-44px) }
+@keyframes appear { from { opacity:0; transform:translateY(5px) } }
+.panel { position:relative; border:1px solid #eaddcf; background:#fffefa; border-radius:30px; padding:30px 31px 32px; box-shadow:0 18px 50px -18px #6d3b1120,0 4px 8px -3px #7a3b0910; min-width:0 }
+.panel-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:23px }
+h2 { font-size:22px; letter-spacing:-.45px; font-weight:750 }
+.subtle { color:var(--muted); gap:6px; font-size:14px; padding:6px 8px; border-radius:9px; margin-right:-6px }
+.subtle .icon { width:17px; height:17px }
+.subtle:hover:enabled { color:#d44a1f; background:#fff0e7 }
+#fields { display:grid; gap:12px }
+.field { display:flex; align-items:center; gap:16px; padding:0 15px; border-radius:15px; border:1.25px solid #eae3da; background:#faf8f4; position:relative; transition:background .15s,border-color .15s,box-shadow .15s }
+.field:hover { border-color:#dacbbc }
+.field:focus-within { border-color:#f98052; background:#fff; box-shadow:0 0 0 3px #f3803e1c }
+.field.chosen { border-color:#ff814b; box-shadow:0 0 0 2px #f3803e19; background:#fff0e5 }
+.field.chosen input { color:#ce4418; font-weight:680 }
+.pip { width:29px; height:29px; color:var(--accent); flex:none }
+input { display:block; min-width:0; width:100%; height:56px; font-size:17px; font-weight:500; outline:none; caret-color:var(--accent); border-radius:0 }
+input::placeholder { color:#a79e94; font-size:15px; font-weight:400 }
+input::selection { background:#ffddc8 }
+.field .icon { display:none; width:19px; color:#ed5823 }
+.field.chosen .icon { display:block }
+#note { font-size:13px; color:#bb481f; text-align:center; margin:15px 0 -5px; line-height:1.6 }
+dialog { color:inherit; border:1px solid #e8ddcf; border-radius:26px; width:min(400px,90%); background:#fffefa; padding:26px; box-shadow:0 30px 80px #56260b29 }
+dialog[open] { animation:appear .19s ease-out }
+dialog::backdrop { background:#35261955; backdrop-filter:blur(4px) }
+dialog .panel-head { margin-bottom:16px }
+dialog h2 { font-size:20px }
+dialog .round { height:34px; width:34px !important }
+dialog .round svg { width:17px; height:17px }
+#records { margin:0; padding:0; max-height:55vh; overflow:auto; list-style:none }
+#records li { display:flex; gap:12px; border-top:1px solid #efe6dc; padding:14px 0; align-items:center }
+#records .pip { width:25px; height:25px }
+#records span { overflow-wrap:anywhere; flex:1 }
+#records time { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums }
+#empty { text-align:center; color:var(--muted); padding:32px 0 44px; font-size:15px }
+#historyInfo { font-size:12px; color:var(--muted); margin-top:10px }
+@media(min-width:1500px) {
+  main { width:1100px }
+  .stage { width:550px; max-width:100% }
+  .panel { padding:36px }
+  #fields { gap:14px }
+  input { height:60px }
+}
+@media(min-width:761px) and (max-height:740px) {
+  header { height:76px }
+  main { min-height:calc(100svh - 76px); padding:15px 0 45px }
+  .panel { padding:24px 26px }
+  .panel-head { margin-bottom:19px }
+  #fields { gap:10px }
+  input { height:51px }
+  .stage { max-width:465px }
+  #roll { height:58px; min-width:234px }
+}
+@media(max-width:940px) and (min-width:761px) {
+  main { gap:28px; width:93%; grid-template-columns:minmax(0,1.1fr) minmax(309px,1fr) }
+  .panel { padding:23px }
+  input { height:49px }
+  #roll { min-width:215px; height:56px; font-size:20px }
+}
+@media(max-width:760px) {
+  header { width:90%; height:74px }
+  .brand { width:36px; height:36px }
+  h1 { font-size:22px; gap:7px }
+  .tools { gap:8px }
+  .tool { height:38px; font-size:13px; gap:6px; padding:0 13px }
+  .tool.round { width:38px }
+  .tool svg { width:18px; height:18px }
+  main { display:block; width:min(92%,500px); padding:0 0 30px; min-height:auto }
+  .stage { width:min(100%,360px,43svh) }
+  #roll { font-size:19px; min-width:208px; height:53px; border-radius:18px; gap:10px; margin-top:2px }
+  #roll svg { width:24px; height:24px }
+  .hint { display:none }
+  .game.drawn .stage { transform:translateY(-34px) }
+  #result { margin:-35px 0 7px; font-size:14px }
+  #result b { font-size:21px; line-height:28px }
+  .panel { padding:22px 19px; margin-top:36px; border-radius:23px }
+  .panel-head { margin-bottom:14px }
+  h2 { font-size:19px }
+  #fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+  .field { padding:0 10px; gap:10px; border-radius:13px }
+  .pip { width:24px; height:24px }
+  input { font-size:16px; height:48px }
+  input::placeholder { font-size:14px }
+  .field.chosen .icon { display:none }
+}
+@media(max-width:365px) {
+  .panel { padding:15px 12px }
+  #fields { gap:7px }
+  .field { gap:7px; padding:0 8px }
+  .pip { width:22px; height:22px }
+  input { height:45px }
+}
+@media(prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition:none !important; animation:none !important }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <symbol id="cube" viewBox="0 0 48 48">
+    <path d="M4 14Q4 10 8 8.6L20.9 3Q24 1.6 27.2 3L40 8.5Q44 10 44 14V32Q44 36 40.4 37.6L27.6 44Q24 46 20.4 44L7.6 37.6Q4 36 4 32Z" fill="#f35a2c"/>
+    <path d="M24 19.7 4.6 11.5Q5.5 9.5 8 8.6L20.9 3Q24 1.6 27.2 3L40 8.5Q42.6 9.6 43.4 11.5Z" fill="#ff9654"/>
+    <path d="M43.4 11.5Q44 12.5 44 14V32Q44 36 40.4 37.6L27.6 44Q25.8 45 24 45V19.7Z" fill="#d84421"/>
+    <g fill="#fffdf3"><ellipse cx="24" cy="10.8" rx="4.3" ry="2.4"/>
+    <g transform="matrix(1 .42 0 1 9 17)"><ellipse cx="1" cy="2" rx="2.45" ry="2.7"/><ellipse cx="9" cy="12" rx="2.45" ry="2.7"/></g>
+    <g transform="matrix(1 -.42 0 1 29 21)"><ellipse cx="0" cy="13" rx="2.3" ry="2.6"/><ellipse cx="5" cy="7" rx="2.3" ry="2.6"/><ellipse cx="10" cy="1" rx="2.3" ry="2.6"/></g></g>
+  </symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M4 4v7h7M4 11l4-4a7.5 7.5 0 1 1 0 11"/></symbol>
+  <symbol id="eraser" viewBox="0 0 24 24"><path d="m3 13 10-10a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3L11 21H8l-5-5a2 2 0 0 1 0-3ZM7 9l8 8m-4 4h10"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7" stroke-width="2.6"/></symbol>
+</defs>
+</svg>
+<header>
+  <h1><svg class="brand" aria-hidden="true"><use href="#cube"/></svg>随心骰</h1>
+  <div class="tools">
+    <button id="sound" class="tool round" aria-label="音效" aria-pressed="false" title="开启音效">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 9h4l5-5v16l-5-5H3z"/>
+        <path id="mute" d="m16 10 5 5m0-5-5 5"/>
+        <path id="waves" d="M16 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14" style="display:none"/>
+      </svg>
+    </button>
+    <button id="history" class="tool" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3.4 2"/></svg>抽签记录</button>
+  </div>
+</header>
+<main>
+  <section class="game" aria-label="掷骰抽签">
+    <div class="stage">
+      <div class="shadow"></div>
+      <svg class="decor" viewBox="0 0 520 394" aria-hidden="true">
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M158 295C59 317 18 268 123 206Q226 147 376 140C495 133 512 199 374 252" stroke="#e0a75f" opacity=".62" stroke-width="2.2" stroke-dasharray="6 10"/>
+          <path d="M94 120l-22-9m34-9L88 78m38 14-4-16" stroke="#fa713c" stroke-width="6.5"/>
+        </g>
+        <path fill="#ffb731" d="M416 60C420 83 422 86 441 89C423 94 419 97 417 118C412 98 409 94 391 90C410 86 412 82 416 60Z"/>
+        <path fill="#ffce5d" d="M458 118Q460 132 471 133Q460 135 458 149Q456 135 445 133Q456 131 458 118Z"/>
+        <path fill="#ffc248" d="M96 270Q100 291 116 293Q100 297 96 317Q92 297 76 293Q92 290 96 270Z"/>
+        <circle cx="65" cy="196" r="5.6" fill="#ffc255"/>
+        <circle cx="419" cy="274" r="6" fill="#fa865c"/>
+        <circle cx="453" cy="252" r="3.7" fill="#ffbc49"/>
+      </svg>
+      <canvas id="die" width="860" height="860" aria-hidden="true"></canvas>
+      <button id="toss" tabindex="-1" aria-label="点击骰子抽签"></button>
+    </div>
+    <p id="result" role="status" aria-live="polite" aria-atomic="true"></p>
+    <button id="roll" aria-keyshortcuts="Space">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="4.5" y="4.5" width="23" height="23" rx="6" stroke="currentColor" stroke-width="2.5"/>
+        <g fill="currentColor"><circle cx="10.6" cy="10.6" r="2.1"/><circle cx="21.4" cy="21.4" r="2.1"/><circle cx="16" cy="16" r="2.1"/><circle cx="10.6" cy="21.4" r="2.1"/><circle cx="21.4" cy="10.6" r="2.1"/></g>
+      </svg><span>掷骰子</span>
+    </button>
+    <p class="hint">按 <kbd>空格键</kbd> 也能掷骰子</p>
+  </section>
+  <section class="panel" aria-labelledby="settings">
+    <div class="panel-head">
+      <h2 id="settings">自定义骰面</h2>
+      <button id="clear" class="subtle"><svg class="icon" aria-hidden="true"><use href="#eraser"/></svg><span>清空</span></button>
+    </div>
+    <div id="fields"></div>
+    <p id="note" role="status" hidden></p>
+  </section>
+</main>
+<dialog id="log" aria-labelledby="logTitle">
+  <div class="panel-head">
+    <h2 id="logTitle">抽签记录</h2>
+    <button id="close" class="tool round" aria-label="关闭"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+  </div>
+  <p id="empty">掷一次骰子，这里就有记录了</p>
+  <ol id="records"></ol>
+  <p id="historyInfo">仅显示本次打开页面后的记录</p>
+</dialog>
+<script>
+'use strict';
+const $ = selector => document.querySelector(selector);
+const canvas = $('#die'), ctx = canvas.getContext('2d');
+const rollButton = $('#roll'), toss = $('#toss'), clearButton = $('#clear');
+const game = $('.game'), result = $('#result'), note = $('#note'), log = $('#log');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const pipPatterns = [
+  [[0,0]], [[-1,-1],[1,1]], [[-1,-1],[0,0],[1,1]],
+  [[-1,-1],[1,-1],[-1,1],[1,1]],
+  [[-1,-1],[1,-1],[0,0],[-1,1],[1,1]],
+  [[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]]
+];
+function pip(index) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 30 30');
+  svg.setAttribute('class','pip');
+  svg.setAttribute('aria-hidden','true');
+  svg.innerHTML = '<rect x="1.5" y="1.5" width="27" height="27" rx="7" stroke="currentColor" stroke-width="1.9" fill="#fff6ee"/>' +
+    pipPatterns[index].map(([x,y]) => `<circle cx="${15+x*6.2}" cy="${15+y*6.2}" r="${index===0?3.1:2.4}" fill="currentColor"/>`).join('');
+  return svg;
+}
+
+const key = 'suixindice.faces.v1';
+let faces = ['寿司','烧烤','披萨','火锅','汉堡','拉面'];
+let canStore = true;
+try {
+  const saved = JSON.parse(localStorage.getItem(key));
+  if (Array.isArray(saved) && saved.length === 6 && saved.every(s => typeof s === 'string')) faces = saved;
+} catch { canStore = false }
+const fields = faces.map((value,i) => {
+  const row = document.createElement('label');
+  row.className = 'field';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.autocomplete = 'off';
+  input.placeholder = '第' + (i+1) + '面';
+  input.setAttribute('aria-label', '第' + (i+1) + '面的内容');
+  input.value = value;
+  row.append(pip(i), input);
+  row.insertAdjacentHTML('beforeend', '<svg class="icon" aria-hidden="true"><use href="#check"/></svg>');
+  $('#fields').append(row);
+  return input;
+});
+
+// 圆角立方体的六套局部坐标轴，依次为向右、向下、面向外侧。相对两面点数之和为 7。
+const X=[1,0,0], Y=[0,1,0], Z=[0,0,1], NX=[-1,0,0], NY=[0,-1,0], NZ=[0,0,-1];
+const bases = [[X,NZ,Y],[NZ,Y,X],[NX,Y,NZ],[X,Y,Z],[Z,Y,NX],[X,Z,NY]];
+const PI=Math.PI;
+const initial = [-.535,-.56,-.18];
+function faceAngles(i) {
+  // 将选中面的局部坐标转到固定的展示角度，再取回动画使用的三个转角。
+  const target=rotation([-.235,-.27,-.055]);
+  const m=[];
+  for(let row=0;row<3;row++) for(let col=0;col<3;col++) {
+    m.push(bases[i].reduce((sum,axis,k)=>sum+target[3*row+k]*axis[col],0));
+  }
+  return [Math.asin(m[7]),Math.atan2(-m[6],m[8]),Math.atan2(-m[1],m[4])];
+}
+function rotation([a,b,c]) {
+  const u=Math.cos(a), v=Math.sin(a), p=Math.cos(b), q=Math.sin(b), s=Math.cos(c), t=Math.sin(c);
+  return [s*p-t*v*q, -t*u, s*q+t*v*p, t*p+s*v*q, s*u, t*q-s*v*p, -u*q, v, u*p];
+}
+function transform(m,[x,y,z]) {
+  return [m[0]*x+m[1]*y+m[2]*z, m[3]*x+m[4]*y+m[5]*z, m[6]*x+m[7]*y+m[8]*z];
+}
+
+// 用同一张曲面网格绘制六面和圆角。凸曲面只需画朝向观察者的三角形。
+function roundedCube() {
+  const radius=.246, flat=1-radius, steps=8;
+  const grid=[];
+  for (let i=0;i<steps;i++) grid.push(-1+i*radius/steps);
+  for (let i=0;i<=steps;i++) grid.push(flat*(2*i/steps-1));
+  for (let i=1;i<=steps;i++) grid.push(flat+i*radius/steps);
+  const points=[], triangles=[];
+  const n=grid.length;
+  const clamp=x => Math.max(-flat,Math.min(flat,x));
+  for(const [r,d,f] of bases) {
+    for(const y of grid) for(const x of grid) {
+      const i=points.length;
+      const a=x-clamp(x), b=y-clamp(y), l=Math.hypot(a,b,radius);
+      const p=[], normal=[];
+      for(let k=0;k<3;k++) {
+        const axis=r[k]*clamp(x)+d[k]*clamp(y)+f[k]*flat;
+        const offset=(r[k]*a+d[k]*b+f[k]*radius)/l;
+        p[k]=axis+radius*offset;
+        normal[k]=offset+.085*axis;
+      }
+      const len=Math.hypot(...normal);
+      points.push({p, normal:normal.map(x=>x/len), screen:new Float64Array(5)});
+      if(x>grid[0] && y>grid[0]) triangles.push(i-n-1,i-n,i, i-n-1,i,i-1);
+    }
+  }
+  return {points,triangles};
+}
+const model=roundedCube();
+function light(o,x,y,z,nx,ny,nz) {
+  const lit=Math.max(0,.39+.57*(-.41*nx-.79*ny+.45*nz)-.088*y-.025*x);
+  const rim=Math.pow(1-Math.max(0,nz),3);
+  const shine=Math.max(0,-.394*nx-.487*ny+.78*nz);
+  const reflection= Math.pow(shine,34)*.25+Math.pow(shine,175)*.67+
+    Math.pow(Math.max(0,.524*nx-.60*ny+.604*nz),64)*.39;
+  const glow=.40*rim+.08*Math.max(0,ny);
+  const mix=Math.min(.97,reflection+glow);
+  o[2]=Math.min(255,190+71*(1-Math.pow(Math.max(0,1-lit*2.06),2))+36*rim+22*mix);
+  o[3]=(28+79*lit+49*lit*lit)*(1-mix)+239*mix;
+  o[4]=(14+34*lit+33*lit*lit)*(1-mix)+206*mix;
+}
+// 逐行插值，浏览器无需 WebGL 或外部三维库即可离线绘制。
+function triangle(a,b,c,bytes,size) {
+  const ux=b[0]-a[0], uy=b[1]-a[1], vx=c[0]-a[0], vy=c[1]-a[1];
+  const det=ux*vy-uy*vx;
+  if(det<=.00001) return;
+  const y0=Math.max(0,Math.ceil(Math.min(a[1],b[1],c[1])));
+  const y1=Math.min(size-1,Math.floor(Math.max(a[1],b[1],c[1])));
+  const ur=b[2]-a[2],ug=b[3]-a[3],ub=b[4]-a[4],vr=c[2]-a[2],vg=c[3]-a[3],vb=c[4]-a[4];
+  const dr=(ur*vy-vr*uy)/det, dg=(ug*vy-vg*uy)/det, db=(ub*vy-vb*uy)/det;
+  for(let y=y0;y<=y1;y++) {
+    const dy=y-a[1];
+    let left=-Infinity,right=Infinity;
+    if (uy<0) left=Math.max(left,ux*dy/uy);
+    else if (uy>0) right=Math.min(right,ux*dy/uy);
+    if (vy>0) left=Math.max(left,vx*dy/vy);
+    else if (vy<0) right=Math.min(right,vx*dy/vy);
+    if (vy<uy) left=Math.max(left,ux+(vx-ux)*(dy-uy)/(vy-uy));
+    else if (vy>uy) right=Math.min(right,ux+(vx-ux)*(dy-uy)/(vy-uy));
+    const start=Math.max(0,Math.ceil(a[0]+left-.002)), end=Math.min(size-1,Math.floor(a[0]+right+.002));
+    if(start>end) continue;
+    const u=((start-a[0])*vy-dy*vx)/det, v=(dy*ux-(start-a[0])*uy)/det;
+    let r=a[2]+u*ur+v*vr,g=a[3]+u*ug+v*vg,bv=a[4]+u*ub+v*vb;
+    for (let i=4*(size*y+start),last=4*(size*y+end); i<=last; i+=4) {
+      bytes[i]=r; bytes[i+1]=g; bytes[i+2]=bv; bytes[i+3]=255;
+      r+=dr; g+=dg; bv+=db;
+    }
+  }
+}
+let frame;
+function drawBody(m,size,scale,mid) {
+  if (!frame || frame.width!==size) {
+    canvas.width=canvas.height=size;
+    frame = ctx.createImageData(size,size);
+  }
+  const {points,triangles}=model;
+  frame.data.fill(0);
+  for(const {p,normal,screen} of points) {
+    const [x,y,z]=transform(m,p),[nx,ny,nz]=transform(m,normal);
+    screen[0]=mid+x*scale; screen[1]=mid+y*scale;
+    light(screen,x,y,z,nx,ny,nz);
+  }
+  for(let i=0;i<triangles.length;i+=3) {
+    triangle(points[triangles[i]].screen,points[triangles[i+1]].screen,points[triangles[i+2]].screen,frame.data,size);
+  }
+  ctx.putImageData(frame,0,0);
+}
+
+// 点数贴近上下边缘，给文字留出中间的位置。
+const spots=[
+  [[0,-49]], [[-54,-53],[54,53]], [[-54,-53],[54,-53],[0,53]],
+  [[-54,-53],[54,-53],[-54,53],[54,53]],
+  [[-54,-53],[54,-53],[-54,53],[0,53],[54,53]],
+  [[-54,-53],[0,-53],[54,-53],[-54,53],[0,53],[54,53]]
+];
+const segmenter = typeof Intl.Segmenter==='function' ? new Intl.Segmenter(undefined,{granularity:'grapheme'}) : null;
+function labelText(text,y) {
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  const font = px => { ctx.font='800 '+px+'px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif' };
+  font(46);
+  const full=ctx.measureText(text).width;
+  let px=Math.min(46,46*135/Math.max(1,full)),lines=[text];
+  if(px<22) {
+    const chars=segmenter? Array.from(segmenter.segment(text),s=>s.segment):Array.from(text);
+    font(24);
+    const width=s=>ctx.measureText(s).width;
+    let cut=1, best=Infinity;
+    for(let i=1; i<Math.min(chars.length,22); i++) {
+      const diff=Math.abs(width(chars.slice(0,i).join(''))-width(chars.slice(i).join('')));
+      if(diff<best) {cut=i;best=diff}
+    }
+    lines=[chars.slice(0,cut).join(''),chars.slice(cut).join('')];
+    px=Math.min(24,Math.max(16,24*134/Math.max(...lines.map(width))));
+    font(px);
+    if(lines.some(s=>width(s)>137)) {
+      lines=['','']; let line=0;
+      for(const ch of chars) {
+        if(width(lines[line]+ch)>133) {
+          if(!line) line++;
+          else {
+            const last=Array.from(lines[1]);
+            while(last.length && width(last.join('')+'…')>133) last.pop();
+            lines[1]=last.join('')+'…';break;
+          }
+        }
+        lines[line]+=ch;
+      }
+    }
+  }
+  font(px);
+  ctx.lineJoin='round';
+  ctx.lineWidth=px*.024;
+  for(let i=0;i<lines.length;i++) {
+    const baseline=y+(i-(lines.length-1)/2)*px*1.12;
+    ctx.fillStyle='#a82a0c59';ctx.fillText(lines[i],0,baseline-1.25,137);
+    ctx.fillStyle=ctx.strokeStyle='#fffdf3';
+    ctx.strokeText(lines[i],0,baseline,137);ctx.fillText(lines[i],0,baseline,137);
+  }
+}
+function paintFace(i,m,mid,scale) {
+  const [u,v,n]=bases[i].map(axis=>transform(m,axis));
+  if(n[2]<.018) return;
+  ctx.save();
+  const step=scale/100;
+  ctx.setTransform(step*u[0],step*u[1],step*v[0],step*v[1],mid+scale*n[0],mid+scale*n[1]);
+  const disc=(x,y,r,color) => {
+    ctx.beginPath(); ctx.arc(x,y,r,0,PI*2); ctx.fillStyle=color; ctx.fill();
+  };
+  for(const [x,y] of spots[i]) {
+    const radius=i===0?15:12.4;
+    disc(x,y+1,radius+1.8,'#fff7d658');
+    disc(x,y-1.6,radius+1,'#a731146b');
+    const ivory=ctx.createLinearGradient(x,y-radius,x,y+radius);
+    ivory.addColorStop(0,'#f3d6b9'); ivory.addColorStop(.4,'#fff6e5'); ivory.addColorStop(1,'#fffef6');
+    disc(x,y,radius,ivory);
+  }
+  labelText(faces[i].trim().slice(0,120)||'？',i===0?13:1);
+  ctx.restore();
+}
+let angles = initial;
+function render(next=angles,moving=false) {
+  angles=next;
+  const size=moving?480:1080;
+  const m=rotation(angles),scale=size*.252,mid=size*.5;
+  drawBody(m,size,scale,mid);
+  for(let i=0;i<6;i++) paintFace(i,m,mid,scale);
+}
+
+let rolling=false, undo=null, previewId=0;
+const shadow=$('.shadow');
+const historyList=$('#records');
+function showNote(message='') {
+  note.textContent=message || (canStore ? '' : '浏览器未能保存，刷新后可能丢失修改。');
+  note.hidden=!note.textContent;
+}
+function save() {
+  try { localStorage.setItem(key,JSON.stringify(faces)); canStore=true }
+  catch { canStore=false }
+  showNote();
+}
+function resetResult(keepHeight=false) {
+  result.replaceChildren();
+  delete result.dataset.face;
+  if(!keepHeight) game.classList.remove('drawn');
+  fields.forEach(f=>f.parentElement.classList.remove('chosen'));
+  rollButton.querySelector('span').textContent='掷骰子';
+}
+function refreshClear() {
+  clearButton.querySelector('use').setAttribute('href',undo?'#undo':'#eraser');
+  clearButton.querySelector('span').textContent=undo?'撤销清空':'清空';
+  clearButton.disabled=rolling || (!undo && faces.every(s=>s===''));
+}
+function shortTurn(from,to) {
+  return Math.atan2(Math.sin(to-from),Math.cos(to-from));
+}
+function preview(index) {
+  if(rolling) return;
+  cancelAnimationFrame(previewId);
+  const start=angles, target=index===null?initial:faceAngles(index);
+  const diff=target.map((v,k)=>shortTurn(start[k],v));
+  if (reduced.matches || diff.every(a=>Math.abs(a)<.005)) {
+    render(target); return;
+  }
+  const begin=performance.now();
+  function step(now) {
+    const remaining=Math.max(0,1-(now-begin)/360);
+    if(!remaining) { render(target); return }
+    render(start.map((v,k)=>v+diff[k]*(1-remaining**3)),true);
+    previewId=requestAnimationFrame(step);
+  }
+  previewId=requestAnimationFrame(step);
+}
+fields.forEach((field,index)=>{
+  field.addEventListener('focus',()=>{
+    if(!result.dataset.face) preview(index);
+  });
+  field.addEventListener('input',()=>{
+    faces[index]=field.value;
+    undo=null; resetResult(); refreshClear(); save();
+    preview(index);
+  });
+  field.addEventListener('keydown',e=>{
+    if(e.key!=='Enter'||e.isComposing) return;
+    e.preventDefault();
+    if(index<5) fields[index+1].focus();
+    else field.blur();
+  });
+});
+clearButton.addEventListener('click',()=>{
+  if(undo) {
+    faces=undo; undo=null;
+  } else {
+    undo=faces.slice(); faces.fill('');
+  }
+  fields.forEach((field,i)=>field.value=faces[i]);
+  resetResult(); save(); refreshClear();
+  if(undo) { fields[0].focus(); preview(0) }
+  else preview(null);
+});
+
+// 每次从能被 6 整除的区间等概率抽取，舍去末尾多出的 4 个整数。
+function draw() {
+  const sample=new Uint32Array(1);
+  do { crypto.getRandomValues(sample) } while(sample[0]>=4294967292);
+  return sample[0]%6;
+}
+const audioButton=$('#sound');
+let audioContext, soundOn=false, tapNoise;
+audioButton.addEventListener('click',()=>{
+  try {
+    if(!audioContext) {
+      audioContext=new AudioContext();
+      tapNoise=audioContext.createBuffer(1,Math.ceil(audioContext.sampleRate*.065),audioContext.sampleRate);
+      const noise=tapNoise.getChannelData(0);
+      for(let i=0;i<noise.length;i++) noise[i]=Math.random()*2-1;
+    }
+    if(!soundOn) audioContext.resume();
+    soundOn=!soundOn;
+    audioButton.setAttribute('aria-pressed',String(soundOn));
+    audioButton.title=soundOn?'关闭音效':'开启音效';
+    $('#mute').style.display=soundOn?'none':'';
+    $('#waves').style.display=soundOn?'':'none';
+    tap(.22);
+  } catch {
+    soundOn=false;
+    showNote('当前浏览器无法播放音效。');
+  }
+});
+function tap(volume) {
+  if(!soundOn) return;
+  const ac=audioContext, time=ac.currentTime;
+  const source=ac.createBufferSource(), filter=ac.createBiquadFilter(), gain=ac.createGain();
+  source.buffer=tapNoise;
+  filter.type='bandpass'; filter.frequency.value=1100+volume*1500; filter.Q.value=1.8;
+  gain.gain.setValueAtTime(volume,time);
+  gain.gain.exponentialRampToValueAtTime(.0001,time+.061);
+  source.connect(filter).connect(gain).connect(ac.destination);
+  source.start();
+}
+function remember(i,text) {
+  const entry=document.createElement('li');
+  const label=document.createElement('span'), time=document.createElement('time');
+  label.textContent=text;
+  time.textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  entry.setAttribute('aria-label','第 '+(i+1)+' 面，'+text+'，'+time.textContent);
+  entry.append(pip(i),label,time);
+  historyList.prepend(entry);
+  $('#empty').hidden=true;
+}
+$('#history').addEventListener('click',()=>{ log.showModal(); historyList.scrollTop=0 });
+$('#close').addEventListener('click',()=>log.close());
+log.addEventListener('click',e=>{
+  const rect=log.getBoundingClientRect();
+  if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom) log.close();
+});
+function setRolling(value) {
+  rolling=value;
+  rollButton.disabled=toss.disabled=value;
+  rollButton.classList.toggle('rolling',value);
+  rollButton.querySelector('span').textContent=value?'投掷中…':'再掷一次';
+  fields.forEach(field=>field.readOnly=value);
+  refreshClear();
+}
+function finish(i) {
+  canvas.style.transform='';
+  shadow.style.transform='';
+  shadow.style.opacity='';
+  render(faceAngles(i));
+  const text=faces[i].trim(), strong=document.createElement('b');
+  strong.textContent=text;
+  result.dataset.face=String(i+1);
+  result.replaceChildren('抽中了',strong);
+  fields[i].parentElement.classList.add('chosen');
+  game.classList.add('drawn');
+  remember(i,text);
+  setRolling(false);
+  tap(.32);
+  if(!reduced.matches) {
+    $('.decor').animate([{transform:'scale(.89)',opacity:.4},{transform:'scale(1.1)'},{transform:'scale(1)',opacity:1}],{duration:400,easing:'ease-out'});
+  }
+}
+function roll() {
+  if(rolling || log.open) return;
+  const missing=faces.findIndex(s=>!s.trim());
+  if(missing!==-1) {
+    showNote('请先填好第 '+(missing+1)+' 面，再掷骰子。');
+    fields[missing].focus(); return;
+  }
+  let chosen;
+  try { chosen=draw() }
+  catch { showNote('浏览器无法生成随机数，请换用新版浏览器。'); return }
+  cancelAnimationFrame(previewId);
+  showNote(); resetResult(true); setRolling(true);
+  if(reduced.matches) {
+    setTimeout(()=>finish(chosen),100); return;
+  }
+  const start=angles, end=faceAngles(chosen);
+  const turn=end.map((v,k)=>shortTurn(start[k],v)+[-2*PI,4*PI,0][k]);
+  const begin=performance.now();
+  let impact=0;
+  tap(.19);
+  function tick(now) {
+    const t=Math.max(0,(now-begin)/1160);
+    if(t>=1) { finish(chosen); return }
+    const progress=1-(1-t)**2.15;
+    const tilt=.43*Math.sin(PI*t*2.4)*(1-t);
+    // 两次触地后回弹逐渐减弱，阴影随骰子离地变浅。
+    const hop=t<.61?Math.sin(PI*t/.61):t<.86?.31*Math.sin(PI*(t-.61)/.25):.085*Math.sin(PI*(t-.86)/.14);
+    const next=start.map((v,k)=>v+turn[k]*progress);
+    next[2]+=tilt;
+    render(next,true);
+    canvas.style.transform='translateY('+(-13*hop)+'%) scale('+(1+hop*.055)+')';
+    shadow.style.transform='scale('+(1-.34*hop)+')';
+    shadow.style.opacity=1-.64*hop;
+    if(t>=.61 && impact===0) { impact=1; tap(.74) }
+    if(t>=.86 && impact===1) { impact=2; tap(.45) }
+    if(t>=.76) game.classList.add('drawn');
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+rollButton.addEventListener('click',roll);
+toss.addEventListener('click',roll);
+document.addEventListener('keydown',e=>{
+  if(e.code!=='Space' || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || log.open) return;
+  if(e.target.closest('input,textarea,button,[contenteditable]')) return;
+  e.preventDefault();
+  if(!e.repeat) roll();
+});
+refreshClear();showNote();render();
+</script>
+</body>
+</html>
